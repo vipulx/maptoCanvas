@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MapToCanvas | Minimalist City Map Posters</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Outfit', sans-serif;
+            background-color: #0f172a; /* Slate 900 */
+            color: #f8fafc; /* Slate 50 */
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7); /* Slate 800 with opacity */
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .theme-card {
+            transition: all 0.2s ease;
+        }
+        .theme-card.selected {
+            border-color: #38bdf8; /* Sky 400 */
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.3);
+            background-color: rgba(56, 189, 248, 0.1);
+        }
+        .theme-card:hover {
+            transform: translateY(-2px);
+            border-color: #7dd3fc; /* Sky 300 */
+        }
+        /* Loader */
+        .loader {
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top: 3px solid #38bdf8;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Animated Background */
+        .bg-animate {
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 bg-animate text-white selection:bg-sky-500/30 overflow-x-hidden">
+
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <!-- Header -->
+        <header class="mb-12 text-center md:text-left">
+            <h1 class="text-5xl md:text-6xl font-extrabold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-sky-400 via-blue-500 to-indigo-500 mb-3 drop-shadow-lg">MapToCanvas</h1>
+            <p class="text-slate-300 text-lg md:text-xl font-light">Generate stunning minimalist map posters of any city in the world.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <!-- Left Pane: Controls -->
+            <div class="lg:col-span-5 space-y-6">
+                <div class="glass-panel rounded-2xl p-8 shadow-2xl relative overflow-hidden">
+                    <div class="absolute top-0 right-0 w-32 h-32 bg-sky-500/20 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none"></div>
+                    <form id="generate-form" class="space-y-7 relative z-10">
+                        <div class="space-y-5">
+                            <div>
+                                <label for="city" class="block text-sm font-semibold text-sky-200 mb-2 tracking-wide uppercase">City</label>
+                                <input type="text" id="city" required placeholder="e.g. San Francisco" 
+                                    class="w-full bg-slate-800/60 border border-slate-600 rounded-xl px-4 py-3.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition-all shadow-inner">
+                            </div>
+                            
+                            <div>
+                                <label for="country" class="block text-sm font-semibold text-sky-200 mb-2 tracking-wide uppercase">Country</label>
+                                <input type="text" id="country" required placeholder="e.g. USA" 
+                                    class="w-full bg-slate-800/60 border border-slate-600 rounded-xl px-4 py-3.5 text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition-all shadow-inner">
+                            </div>
+
+                            <div>
+                                <div class="flex justify-between mb-2">
+                                    <label for="dist" class="block text-sm font-semibold text-sky-200 tracking-wide uppercase">Map Radius</label>
+                                    <span id="dist-val" class="text-sm font-mono text-sky-300 bg-sky-900/50 px-2 py-0.5 rounded">18000 m</span>
+                                </div>
+                                <input type="range" id="dist" min="4000" max="25000" step="1000" value="18000" 
+                                    class="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <p class="text-xs text-slate-400 mt-2 flex justify-between">
+                                    <span>Detailed (4km)</span>
+                                    <span>Wide (25km)</span>
+                                </p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-semibold text-sky-200 mb-3 tracking-wide uppercase">Theme</label>
+                            <div id="themes-container" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-64 overflow-y-auto pr-2 rounded-lg scrollbar-thin">
+                                <!-- Themes injected via JS -->
+                                <div class="text-slate-500 text-sm italic">Loading themes...</div>
+                            </div>
+                        </div>
+
+                        <button type="submit" id="generate-btn" class="w-full bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 text-white font-bold py-4 px-6 rounded-xl shadow-lg hover:shadow-sky-500/40 transform hover:-translate-y-0.5 transition-all duration-200 flex items-center justify-center gap-2">
+                            <span>Generate Masterpiece</span>
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                                <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                            </svg>
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Right Pane: Preview -->
+            <div class="lg:col-span-7">
+                <div class="glass-panel rounded-2xl p-2 sm:p-8 shadow-2xl h-full min-h-[600px] flex flex-col items-center justify-center relative overflow-hidden group border border-slate-700/50">
+                    
+                    <!-- Decorative background ring -->
+                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+                    <!-- Empty State -->
+                    <div id="empty-state" class="text-center absolute inset-0 flex flex-col items-center justify-center z-10 p-6 transition-all duration-500">
+                        <div class="w-24 h-24 bg-slate-800/80 backdrop-blur rounded-full flex items-center justify-center mb-6 shadow-2xl border border-slate-600/50">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-10 w-10 text-sky-400 opacity-80" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
+                            </svg>
+                        </div>
+                        <h3 class="text-2xl font-semibold text-slate-200 mb-2">Your canvas awaits</h3>
+                        <p class="text-slate-400 max-w-sm font-light">Enter a location and select a theme to generate a high-resolution map poster.</p>
+                    </div>
+
+                    <!-- Loading State -->
+                    <div id="loading-state" class="hidden absolute inset-0 flex flex-col items-center justify-center z-20 bg-slate-900/90 backdrop-blur-md rounded-2xl transition-all duration-300">
+                        <div class="loader mb-6 shadow-[0_0_15px_rgba(56,189,248,0.5)]"></div>
+                        <p class="text-sky-400 font-semibold text-lg tracking-wide animate-pulse">Rendering Map Data</p>
+                        <p class="text-slate-400 text-sm mt-3 font-light">Connecting to OpenStreetMap • Applying Theme</p>
+                    </div>
+
+                    <!-- Result State -->
+                    <div id="result-state" class="hidden w-full h-full flex flex-col items-center z-10 justify-center">
+                        <div class="relative w-full max-w-lg mx-auto shadow-2xl rounded-sm overflow-hidden border border-slate-600 bg-slate-800 group-hover:border-sky-500/50 group-hover:shadow-[0_0_30px_rgba(56,189,248,0.2)] transition-all duration-500">
+                            <img id="poster-image" src="" alt="Generated Map" class="w-full h-auto object-contain">
+                            
+                            <div class="absolute inset-0 bg-gradient-to-t from-slate-900/95 via-slate-900/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end justify-center pb-8">
+                                <a id="download-btn" href="#" download="map_poster.png" class="bg-white/10 hover:bg-sky-500/20 backdrop-blur-md border border-white/20 hover:border-sky-400 text-white px-8 py-3 rounded-full font-semibold shadow-lg flex items-center gap-3 transform translate-y-8 group-hover:translate-y-0 transition-all duration-300">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                    </svg>
+                                    Download High-Res
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            let selectedTheme = 'terracotta';
+            
+            // Distance slider update
+            const distInput = document.getElementById('dist');
+            const distVal = document.getElementById('dist-val');
+            distInput.addEventListener('input', (e) => {
+                distVal.textContent = e.target.value + ' m';
+            });
+
+            // Fetch Themes
+            fetch('/api/themes')
+                .then(res => res.json())
+                .then(data => {
+                    const container = document.getElementById('themes-container');
+                    container.innerHTML = '';
+                    
+                    data.themes.forEach(theme => {
+                        const div = document.createElement('div');
+                        const formatName = theme.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+                        
+                        div.className = `theme-card cursor-pointer border border-slate-700/80 bg-slate-800/40 rounded-xl p-3 text-center text-sm font-medium text-slate-300 hover:text-white shadow-sm ${theme === selectedTheme ? 'selected' : ''}`;
+                        div.textContent = formatName;
+                        div.dataset.theme = theme;
+                        
+                        div.addEventListener('click', () => {
+                            document.querySelectorAll('.theme-card').forEach(c => c.classList.remove('selected'));
+                            div.classList.add('selected');
+                            selectedTheme = theme;
+                        });
+                        
+                        container.appendChild(div);
+                    });
+                })
+                .catch(err => {
+                    document.getElementById('themes-container').innerHTML = '<span class="text-red-400">Failed to load themes.</span>';
+                });
+
+            // Handle Form Submission
+            document.getElementById('generate-form').addEventListener('submit', async (e) => {
+                e.preventDefault();
+                
+                const city = document.getElementById('city').value;
+                const country = document.getElementById('country').value;
+                const dist = parseInt(document.getElementById('dist').value, 10);
+                
+                // UI Updates
+                document.getElementById('empty-state').classList.add('hidden');
+                document.getElementById('result-state').classList.add('hidden');
+                document.getElementById('loading-state').classList.remove('hidden');
+                document.getElementById('generate-btn').disabled = true;
+                document.getElementById('generate-btn').classList.add('opacity-50', 'cursor-not-allowed');
+                
+                try {
+                    const response = await fetch('/api/generate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            city,
+                            country,
+                            theme: selectedTheme,
+                            dist: dist
+                        })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        // Success
+                        const timestamp = new Date().getTime(); // Prevent caching
+                        document.getElementById('poster-image').src = data.file_url + "?t=" + timestamp;
+                        document.getElementById('download-btn').href = data.file_url;
+                        
+                        // Wait for image to load to prevent jumping
+                        document.getElementById('poster-image').onload = () => {
+                            document.getElementById('loading-state').classList.add('hidden');
+                            document.getElementById('result-state').classList.remove('hidden');
+                        };
+                    } else {
+                        // Error from API
+                        alert('Error generating map: ' + (data.detail || 'Unknown error'));
+                        document.getElementById('loading-state').classList.add('hidden');
+                        document.getElementById('empty-state').classList.remove('hidden');
+                    }
+                } catch (err) {
+                    alert('Network error. Please try again.');
+                    document.getElementById('loading-state').classList.add('hidden');
+                    document.getElementById('empty-state').classList.remove('hidden');
+                } finally {
+                    document.getElementById('generate-btn').disabled = false;
+                    document.getElementById('generate-btn').classList.remove('opacity-50', 'cursor-not-allowed');
+                }
+            });
+        });
+    </script>
+</body>
+</html>
